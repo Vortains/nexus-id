@@ -1,0 +1,17 @@
+node_modules/
+.next/
+.env
+.env*.local
+prisma/dev.db
+prisma/dev.db-journal
+test-results/
+playwright-report/
+*.log
+oidc/keys/
+prisma/dev.db-wal
+prisma/dev.db-shm
+anchors/checkpoint-key.json
+anchors-pg/checkpoint-key.json
+backups/
+generated/
+*.tsbuildinfo

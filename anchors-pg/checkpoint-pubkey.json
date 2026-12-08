@@ -1,0 +1,8 @@
+{
+  "keyId": "nexus-anchor-ed25519-1",
+  "publicKeyJwk": {
+    "kty": "OKP",
+    "crv": "Ed25519",
+    "x": "0bS5tWaF97BfWhE5szFzs4oiFkBOUHCsoR89JCrugi4"
+  }
+}

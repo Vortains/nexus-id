@@ -1,0 +1,313 @@
+// NEXUS-ID data model (spec section 12).
+// SQLite stores status values as strings; the allowed values are the string
+// unions in src/domain/types.ts, enforced by the domain layer and Zod schemas
+// (Prisma enums are not used so the same schema stays portable to PostgreSQL).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String   @id @default(cuid())
+  displayName    String
+  phone          String?  @unique
+  email          String?  @unique
+  identityStatus String   @default("ANONYMOUS") // ANONYMOUS | REGISTERED | VERIFIED
+  // V2 (F-01): account role lives on the server-side account record. The
+  // authenticated actor's role is resolved from this column via the session;
+  // clients can never supply it.
+  role           String   @default("USER") // USER | ADMIN
+  createdAt      DateTime @default(now())
+  lastActivityAt DateTime @default(now())
+
+  providers     IdentityProvider[]
+  relationships CustomerRelationship[]
+  entitlements  ServiceEntitlement[]
+  consents      ConsentRecord[]
+  sessions      Session[]
+  syncEvents    SyncEvent[]
+  watchlist     WatchlistItem[]
+}
+
+// V3: consumer-owned content for the DramaHits experience. This is user
+// content data, NOT membership state: access to it is still gated by the
+// centrally derived WATCHLIST entitlement at read time (ADR-0009).
+model WatchlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  service   String   @default("DRAMAHITS")
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model IdentityProvider {
+  id         String   @id @default(cuid())
+  userId     String
+  type       String // GUEST_DEVICE | WHATSAPP | EMAIL | CBN_ID
+  externalId String // phone, email, CBN customer id, or pseudonymous device id
+  verified   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([type, externalId])
+  @@index([userId])
+}
+
+model CustomerRelationship {
+  id               String   @id @default(cuid())
+  userId           String
+  type             String   @default("CBN_FIBER") // NONE | CBN_FIBER
+  status           String   @default("PENDING_VERIFICATION") // PENDING_VERIFICATION | ACTIVE | SUSPENDED | TERMINATED
+  externalRef      String? // CBN customer number (not a credential)
+  verifiedByServer Boolean  @default(false)
+  verifiedAt       DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model ServiceEntitlement {
+  id        String   @id @default(cuid())
+  userId    String
+  code      String
+  label     String
+  service   String
+  grantedBy String // GUEST_ACCESS | PUBLIC_ACCOUNT | CBN_SUBSCRIPTION
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, code])
+  @@index([userId])
+}
+
+model ConsentRecord {
+  id          String   @id @default(cuid())
+  userId      String
+  purpose     String // SSO_AUTHENTICATION | PROFILE_LINKING | MARKETING_COMMUNICATION
+  status      String   @default("NOT_SET") // GRANTED | REVOKED | NOT_SET
+  version     Int      @default(1)
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  history ConsentHistory[]
+
+  @@unique([userId, purpose])
+  @@index([userId])
+}
+
+model ConsentHistory {
+  id              String   @id @default(cuid())
+  consentRecordId String
+  userId          String
+  purpose         String
+  fromStatus      String
+  toStatus        String
+  version         Int
+  actor           String   @default("USER")
+  createdAt       DateTime @default(now())
+  // V2 (F-06): hash chain, same construction as AuditLog.
+  // V3: seq is UNIQUE — see the AuditLog note below.
+  seq             Int      @unique @default(0)
+  prevHash        String   @default("")
+  entryHash       String   @default("")
+
+  record ConsentRecord @relation(fields: [consentRecordId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([consentRecordId])
+}
+
+model Session {
+  id              String    @id @default(cuid())
+  userId          String
+  status          String    @default("ACTIVE") // ACTIVE | REVOKED | EXPIRED
+  authMethod      String // GUEST | WHATSAPP_OTP | EMAIL | CBN_ID | DEMO_SWITCHER
+  // V3: user-agent string captured at issuance, for the consumer Security &
+  // Sessions device view. It is display metadata only — never an auth input.
+  userAgent       String?
+  // V2 (F-01/F-05): SHA-256 hash of the opaque session token presented via
+  // the HttpOnly `nexus-session` cookie (or Bearer header for API clients).
+  // The raw token is never stored. Expiry is enforced on every request.
+  tokenHash       String?   @unique
+  // Snapshot of consent claims at issuance. NOT the source of truth: central
+  // ConsentRecord rows are. Compared against truth to flag stale claims.
+  claimsSnapshot  String    @default("{}") // JSON
+  customTokenRef  String? // demo reference only, never a real token
+  idTokenRef      String? // demo reference only, never a real token
+  createdAt       DateTime  @default(now())
+  expiresAt       DateTime
+  revokedAt       DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model SyncEvent {
+  id             String    @id @default(cuid())
+  idempotencyKey String    @unique
+  type           String // CONSENT_UPDATED | CONSENT_REVOKED | PROFILE_LINKED | TIER_CHANGED | SESSION_REVOKED | ENTITLEMENT_UPDATED
+  userId         String?
+  targetService  String // DRAMAHITS | PASARGAMES | DICBN_MARKETING | DICBN_TRANSACTIONS
+  correlationId  String? // V2: ties this event to simulator call-log entries for the same delivery
+  payload        String    @default("{}") // JSON, no PII, no secrets
+  status         String    @default("PENDING") // PENDING | PROCESSING | PROCESSED | FAILED | DEAD_LETTER
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(3)
+  nextRetryAt    DateTime?
+  lastError      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  processedAt    DateTime?
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([userId])
+}
+
+model DownstreamService {
+  id               String   @id // DRAMAHITS | PASARGAMES | DICBN_MARKETING | DICBN_TRANSACTIONS
+  label            String
+  available        Boolean  @default(true)
+  lastAppliedEvent String?
+  lastConsentState String? // mirrored consent/entitlement state, for the sync UI
+  updatedAt        DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  eventType String
+  userId    String?
+  actor     String   @default("USER") // USER | ADMIN | SYSTEM
+  status    String   @default("SUCCESS") // SUCCESS | FAILURE | INFO
+  detail    String   @default("") // never contains OTP codes, tokens, or raw PII
+  createdAt DateTime @default(now())
+  // V2 (F-06): append-only hash chain. Rows are only ever inserted by the
+  // audit() service; seq orders the chain and entryHash commits to the row's
+  // content plus the previous row's hash (see src/domain/hashchain.ts).
+  // V3: seq is UNIQUE so two concurrent appends cannot both claim the same
+  // position — the loser gets a unique-constraint error and audit() retries
+  // against the new chain head. Found by the V3 E2E suite: a page POST
+  // racing the shell's session revalidation produced a gap at seq 84/85.
+  seq       Int      @unique @default(0)
+  prevHash  String   @default("")
+  entryHash String   @default("")
+
+  // NOTE: userId is deliberately a PLAIN column, not a foreign key. An
+  // earlier draft used `onDelete: SetNull`, which meant deleting a user
+  // silently rewrote their audit rows (userId -> null) and broke the hash
+  // chain. An audit trail must survive account deletion unchanged, so no
+  // database action may ever mutate these rows.
+
+  @@index([eventType])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// V2 Phase 3: Integration Simulator state. One row per simulated vendor
+// integration; `mode` is the failure-injection mode (NORMAL | TIMEOUT |
+// UNAVAILABLE | INVALID_RESPONSE). The simulator never talks to a real
+// vendor — modes only change how the in-repo mock adapters behave.
+model IntegrationConfig {
+  id        String   @id // WHATSAPP_OTP | FIREBASE_AUTH | CBN_VERIFICATION | DICBN | DRAMAHITS | PASARGAMES
+  label     String
+  mode      String   @default("NORMAL")
+  updatedAt DateTime @updatedAt
+}
+
+// V2 Phase 3: one row per simulated vendor call, for request/response
+// inspection in the simulator UI. Summaries never contain secrets or raw PII.
+model SimulationCallLog {
+  id             String   @id @default(cuid())
+  integrationId  String // WHATSAPP_OTP | FIREBASE_AUTH | ...
+  operation      String // e.g. REQUEST_OTP | VERIFY_SUBSCRIPTION | DELIVER_EVENT
+  correlationId  String
+  mode           String // mode in effect when the call was made
+  outcome        String // SUCCESS | TIMEOUT | UNAVAILABLE | INVALID_RESPONSE
+  durationMs     Int // simulated latency class of the call (not wall-clock)
+  requestSummary String   @default("")
+  responseSummary String  @default("")
+  createdAt      DateTime @default(now())
+
+  @@index([integrationId])
+  @@index([correlationId])
+  @@index([createdAt])
+}
+
+// V4 (F-07): email ownership verification tokens. A row is created when a
+// magic-link style verification is requested (sign-in or portal linking)
+// and consumed exactly once on successful verification. Only the
+// HMAC-SHA-256 digest of the token is stored — the raw token is a
+// credential and is never persisted, logged, or audited.
+model EmailVerificationToken {
+  id         String    @id @default(cuid())
+  email      String
+  purpose    String // SIGNIN | LINK
+  userId     String? // set for LINK: the account performing the linking; the token is bound to it
+  tokenHash  String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email, purpose])
+}
+
+model OtpChallenge {
+  id                String   @id @default(cuid())
+  phone             String
+  codeHash          String
+  attempts          Int      @default(0)
+  requestCount      Int      @default(1)
+  expiresAt         DateTime
+  resendAvailableAt DateTime
+  consumed          Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([phone])
+}
+
+// V6 (Phase 2, ADR-0014): durable OIDC provider state. Every protocol
+// payload the oidc-provider library persists through its documented
+// adapter interface (authorization codes, access/refresh tokens, grants,
+// IdP sessions, interactions, device codes) is stored here by
+// oidc/prisma-adapter.mjs instead of in one process's memory. The
+// (model, id) primary key makes concurrent upserts race-safe; grantId /
+// userCode / uid are the adapter's secondary indexes; expiresAt is
+// honored on every read and expired rows are pruned lazily.
+model OidcPayload {
+  model     String
+  id        String
+  // JSON-serialized payload text (Prisma 5's SQLite connector has no
+  // Json type; the PostgreSQL schema stores the same text in a Json
+  // column — the adapter serializes/parses identically for both).
+  payload   String
+  grantId   String?
+  userCode  String?
+  uid       String?
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([model, id])
+  @@index([grantId])
+  @@index([userCode])
+  @@index([uid])
+}

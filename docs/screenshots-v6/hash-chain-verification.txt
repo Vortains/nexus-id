@@ -1,0 +1,34 @@
+
+> nexus-id@0.1.0 verify-anchor
+> node --env-file=.env scripts/verify-anchor.mjs
+
+{
+  "ok": true,
+  "checks": {
+    "auditChain": {
+      "valid": true,
+      "checked": 12,
+      "head": {
+        "lastSeq": 12,
+        "headHash": "b54ee8a929a9c6c0557334eec97dad91b796ec61db72a17fd67e1e465f00ca4f"
+      }
+    },
+    "consentChain": {
+      "valid": true,
+      "checked": 30,
+      "head": {
+        "lastSeq": 30,
+        "headHash": "31ca6e88b2a2e311e7b8494d2efef201e7ec67c56ef0ccb21dcffd485dc00c0d"
+      }
+    },
+    "checkpoints": {
+      "valid": true,
+      "count": 1
+    },
+    "headAgreement": {
+      "valid": true,
+      "state": "AT_CHECKPOINT",
+      "checkpointCreatedAt": "2026-12-08T08:22:47.698Z"
+    }
+  }
+}

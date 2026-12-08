@@ -1,0 +1,30 @@
+{
+  "ok": true,
+  "checks": {
+    "auditChain": {
+      "valid": true,
+      "checked": 12,
+      "head": {
+        "lastSeq": 12,
+        "headHash": "63467c2145478d99d1e60437f784423e28ae8a93c001e3de0e648cb8398c39d7"
+      }
+    },
+    "consentChain": {
+      "valid": true,
+      "checked": 30,
+      "head": {
+        "lastSeq": 30,
+        "headHash": "1deb39e080674eb12a89eb8fb709195b3e68f118afdc24febddd7ed9434e1bb3"
+      }
+    },
+    "checkpoints": {
+      "valid": true,
+      "count": 1
+    },
+    "headAgreement": {
+      "valid": true,
+      "state": "AT_CHECKPOINT",
+      "checkpointCreatedAt": "2026-12-08T08:22:59.676Z"
+    }
+  }
+}

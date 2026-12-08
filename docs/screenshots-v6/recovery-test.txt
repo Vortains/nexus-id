@@ -1,0 +1,11 @@
+== V6 backup/restore evidence (PostgreSQL, V6 schema incl. OidcPayload) ==
+backup-pg: wrote /home/hatch/workspace/nexus-id/backups/pg/nexusid_pg-20261208-082310.sql (79697 bytes) in 153 ms
+ set_config 
+------------
+ 
+(1 row)
+
+restore-pg: restored backups/pg/nexusid_pg-20261208-082310.sql into nexusid_restore_test in 93 ms
+12
+    16
+

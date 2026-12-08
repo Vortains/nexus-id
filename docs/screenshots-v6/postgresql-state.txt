@@ -1,0 +1,27 @@
+== PostgreSQL state (final demo topology DB: nexusid_pg) ==
+                 List of relations
+ Schema |          Name          | Type  |  Owner   
+--------+------------------------+-------+----------
+ public | AuditLog               | table | postgres
+ public | ConsentHistory         | table | postgres
+ public | ConsentRecord          | table | postgres
+ public | CustomerRelationship   | table | postgres
+ public | DownstreamService      | table | postgres
+ public | EmailVerificationToken | table | postgres
+ public | IdentityProvider       | table | postgres
+ public | IntegrationConfig      | table | postgres
+ public | OidcPayload            | table | postgres
+ public | OtpChallenge           | table | postgres
+ public | ServiceEntitlement     | table | postgres
+ public | Session                | table | postgres
+ public | SimulationCallLog      | table | postgres
+ public | SyncEvent              | table | postgres
+ public | User                   | table | postgres
+ public | WatchlistItem          | table | postgres
+(16 rows)
+
+ users | oidc_payloads | audit_rows | consent_history_rows 
+-------+---------------+------------+----------------------
+    15 |            26 |        458 |                  123
+(1 row)
+

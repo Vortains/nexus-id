@@ -1,0 +1,102 @@
+# Deployment artifact — NOT VERIFIED (V5, statically revised in V6).
+# Docker is not installed in the authoring sandbox, so neither
+# `docker compose config` nor a real build/up cycle could be run; the
+# file was validated only by parsing and structural review
+# (docs/v6-changelog.md, Phase 7). The verified way to run this
+# topology is the process-based runner: node scripts/run-all.mjs
+# (see docs/deployment.md).
+#
+# Shape: one service per process so each can be health-checked,
+# restarted, and scaled independently; the app and the provider share
+# the same PostgreSQL database (the architecture's single source of
+# truth). V6: the app and IdP bind PostgreSQL (ADR-0013) — the SQLite
+# file is no longer part of this topology.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: nexusid_pg
+      POSTGRES_PASSWORD: "demo-only-change-me"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    command: ["npm", "run", "start", "--", "-p", "3100"]
+    environment:
+      APP_ENV: "development"   # demo profile; staging/production need real secrets (lib/env.mjs)
+      DATABASE_URL: "postgresql://postgres:demo-only-change-me@postgres:5432/nexusid_pg"
+      NEXUS_DEMO_MODE: "true"
+    ports: ["3100:3100"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3100/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  idp:
+    build: .
+    command: ["node", "--env-file=.env", "oidc/start.mjs"]
+    environment:
+      APP_ENV: "development"
+      DATABASE_URL: "postgresql://postgres:demo-only-change-me@postgres:5432/nexusid_pg"
+      OIDC_ISSUER: "http://localhost:4100"
+    ports: ["4100:4100"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:4100/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  dicbn:
+    build: .
+    command: ["node", "clients/dicbn/server.mjs"]
+    ports: ["4101:4101"]
+    depends_on:
+      idp:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:4101/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  dramahits:
+    build: .
+    command: ["node", "clients/dramahits/server.mjs"]
+    ports: ["4102:4102"]
+    depends_on:
+      idp:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:4102/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  pasargames:
+    build: .
+    command: ["node", "clients/pasargames/server.mjs"]
+    ports: ["4103:4103"]
+    depends_on:
+      idp:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:4103/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  pgdata:

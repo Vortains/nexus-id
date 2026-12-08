@@ -1,5 +1,6 @@
 import {
   probedServices,
+  type ProbedService,
   type ServiceStatusEntry,
   type StatusResponse,
 } from "@/data/services";
@@ -33,9 +34,12 @@ export async function probeService(
   }
 }
 
-export async function probeAll(fetchFn: typeof fetch = fetch): Promise<StatusResponse> {
+export async function probeAll(
+  fetchFn: typeof fetch = fetch,
+  targets: ProbedService[] = probedServices,
+): Promise<StatusResponse> {
   const services: ServiceStatusEntry[] = await Promise.all(
-    probedServices.map(async (s) => {
+    targets.map(async (s) => {
       const r = await probeService(s.healthUrl, fetchFn);
       return { id: s.id, status: r.status, httpStatus: r.httpStatus, latencyMs: r.latencyMs };
     }),

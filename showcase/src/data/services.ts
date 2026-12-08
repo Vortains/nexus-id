@@ -33,6 +33,16 @@ export const probedServices: ProbedService[] = [
 
 export type ServiceStatus = "up" | "down";
 
+/**
+ * How this showcase instance relates to the core topology:
+ * - "local": the core is expected on this machine (competition topology);
+ *   services are probed and launch links point at the resolved base URLs.
+ * - "not-connected": a public deployment (e.g. Vercel) with no core base
+ *   URLs configured. The core is never probed at a meaningless address and
+ *   never claimed to be running; launch links are disabled, not faked.
+ */
+export type CoreMode = "local" | "not-connected";
+
 export interface ServiceStatusEntry {
   id: ServiceId;
   status: ServiceStatus;
@@ -43,6 +53,10 @@ export interface ServiceStatusEntry {
 export interface StatusResponse {
   checkedAt: string;
   services: ServiceStatusEntry[];
+  /** Deployment mode resolved server-side; absent in older payloads. */
+  mode?: CoreMode;
+  /** Base URL per service as resolved server-side (defaults: localhost). */
+  bases?: Record<ServiceId, string>;
 }
 
 export interface LaunchLink {

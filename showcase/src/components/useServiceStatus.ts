@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ServiceId, ServiceStatus, StatusResponse } from "@/data/services";
+import {
+  probedServices,
+  type CoreMode,
+  type ServiceId,
+  type ServiceStatus,
+  type StatusResponse,
+} from "@/data/services";
 
 export interface StatusState {
   loading: boolean;
@@ -10,8 +16,16 @@ export interface StatusState {
   byId: Partial<Record<ServiceId, ServiceStatus>>;
   anyUp: boolean;
   allUp: boolean;
+  /** Deployment mode reported by /api/status ("local" until known). */
+  mode: CoreMode;
+  /** Base URL per service as resolved server-side (localhost defaults). */
+  bases: Record<ServiceId, string>;
   refresh: () => void;
 }
+
+const defaultBases = Object.fromEntries(
+  probedServices.map((s) => [s.id, s.baseUrl]),
+) as Record<ServiceId, string>;
 
 /**
  * Fetches the showcase's own /api/status route (which probes the core
@@ -61,6 +75,8 @@ export function useServiceStatus(pollMs = 15000): StatusState {
     byId,
     anyUp: statuses.some((s) => s === "up"),
     allUp: statuses.length === 5 && statuses.every((s) => s === "up"),
+    mode: data?.mode ?? "local",
+    bases: data?.bases ?? defaultBases,
     refresh: () => {
       setLoading(true);
       void load();

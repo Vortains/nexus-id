@@ -5,17 +5,13 @@ import {
   probedServices,
   START_COMMAND,
   START_INSTRUCTION,
-  type ServiceId,
 } from "@/data/services";
 import { useServiceStatus } from "@/components/useServiceStatus";
 import { StatusPill } from "@/components/ui";
 
-const baseByService: Record<ServiceId, string> = Object.fromEntries(
-  probedServices.map((s) => [s.id, s.baseUrl]),
-) as Record<ServiceId, string>;
-
 export function LiveProduct() {
   const status = useServiceStatus();
+  const notConnected = status.mode === "not-connected";
 
   return (
     <div>
@@ -65,7 +61,7 @@ export function LiveProduct() {
                 <div className="mt-2">
                   <StatusPill status={status.byId[s.id] ?? "unknown"} />
                 </div>
-                <p className="mt-2 font-mono text-[11px] text-slate-500">{s.baseUrl}</p>
+                <p className="mt-2 font-mono text-[11px] text-slate-500">{status.bases[s.id] ?? s.baseUrl}</p>
               </li>
             ))}
           </ul>
@@ -73,20 +69,41 @@ export function LiveProduct() {
 
         {!status.loading && status.checkedAt && !status.allUp ? (
           <div className="mt-4 rounded-md border border-amber/40 bg-ink-850 p-4" role="note">
-            <p className="text-sm font-medium text-amber">
-              {status.anyUp
-                ? "Part of the topology is not running."
-                : "The NEXUS-ID topology is not running right now."}
-            </p>
-            <p className="mt-1 text-sm leading-relaxed text-slate-400">{START_INSTRUCTION}</p>
-            <pre className="mt-3 overflow-x-auto rounded bg-ink-950 px-3 py-2 font-mono text-[13px] text-slate-200">
-              cd ~/workspace/nexus-id && {START_COMMAND}
-            </pre>
-            <p className="mt-2 text-[13px] text-slate-500">
-              Nothing on this page is a substitute for the real application: when
-              a service is down, its links simply will not answer. Start the
-              topology and use Re-check.
-            </p>
+            {notConnected ? (
+              <>
+                <p className="text-sm font-medium text-amber">
+                  NOT CONNECTED — this showcase is running on a public deployment.
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-400">
+                  The NEXUS-ID core runs on the local competition topology and is
+                  not exposed publicly, so no core service can be reached from
+                  here and none is claimed to be running. The launch links below
+                  are disabled on this deployment — they are never pointed at a
+                  visitor&apos;s own machine. To explore the real application, run
+                  this showcase next to the core on the competition machine.
+                </p>
+                <pre className="mt-3 overflow-x-auto rounded bg-ink-950 px-3 py-2 font-mono text-[13px] text-slate-200">
+                  cd ~/workspace/nexus-id && {START_COMMAND}
+                </pre>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-medium text-amber">
+                  {status.anyUp
+                    ? "Part of the topology is not running."
+                    : "The NEXUS-ID topology is not running right now."}
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-400">{START_INSTRUCTION}</p>
+                <pre className="mt-3 overflow-x-auto rounded bg-ink-950 px-3 py-2 font-mono text-[13px] text-slate-200">
+                  cd ~/workspace/nexus-id && {START_COMMAND}
+                </pre>
+                <p className="mt-2 text-[13px] text-slate-500">
+                  Nothing on this page is a substitute for the real application: when
+                  a service is down, its links simply will not answer. Start the
+                  topology and use Re-check.
+                </p>
+              </>
+            )}
           </div>
         ) : null}
       </section>
@@ -95,7 +112,7 @@ export function LiveProduct() {
       <section className="grid gap-4 md:grid-cols-2" aria-label="Launch the real application">
         {launchCards.map((card) => {
           const svcStatus = status.byId[card.service];
-          const base = baseByService[card.service];
+          const base = status.bases[card.service];
           return (
             <article
               key={card.id}
@@ -114,17 +131,28 @@ export function LiveProduct() {
                 </p>
               ) : null}
               <div className="mt-4 flex flex-wrap gap-2">
-                {card.links.map((l) => (
-                  <a
-                    key={l.path + l.label}
-                    href={`${base}${l.path}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="rounded-md border border-line px-3 py-1.5 text-[13px] text-slate-100 transition-colors hover:border-accent/60 hover:bg-ink-800"
-                  >
-                    {l.label} ↗
-                  </a>
-                ))}
+                {card.links.map((l) =>
+                  notConnected ? (
+                    <span
+                      key={l.path + l.label}
+                      aria-disabled="true"
+                      title="Not connected on this public deployment — the core runs on the local competition topology."
+                      className="cursor-not-allowed rounded-md border border-line px-3 py-1.5 text-[13px] text-slate-500 opacity-60"
+                    >
+                      {l.label} — not connected
+                    </span>
+                  ) : (
+                    <a
+                      key={l.path + l.label}
+                      href={`${base}${l.path}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-md border border-line px-3 py-1.5 text-[13px] text-slate-100 transition-colors hover:border-accent/60 hover:bg-ink-800"
+                    >
+                      {l.label} ↗
+                    </a>
+                  ),
+                )}
               </div>
             </article>
           );

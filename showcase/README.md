@@ -69,7 +69,7 @@ app's `/auth` page; it issues a real server session.
 ```bash
 npm run typecheck    # TypeScript strict
 npm run lint         # ESLint (next/core-web-vitals)
-npm run test         # Vitest: evidence data integrity + status probe (23 tests)
+npm run test         # Vitest: evidence data integrity + status probe + deployment mode (27 tests)
 npm run build        # production build
 npm run test:e2e     # Playwright: navigation, explorer/security interaction,
                      # evidence rendering, live status, guided demo (9 tests)
@@ -78,6 +78,28 @@ npm run screenshots  # Playwright: captures screenshots/ (7 pages)
 
 See [`docs/showcase-testing-report.md`](../docs/showcase-testing-report.md)
 for the executed results.
+
+## Public deployment (Vercel)
+
+The showcase deploys standalone (Vercel project `nexus-id-showcase`,
+root directory `showcase`). A public deployment is **not connected** to a
+core: the NEXUS-ID core runs on the local competition topology and is not
+exposed publicly. The showcase detects this itself (`VERCEL=1` with no
+core endpoints configured) and switches to `not-connected` mode:
+
+- `/api/status` reports every core service down with `mode:
+  "not-connected"` — nothing is probed at a meaningless address and no
+  service is ever claimed to be running.
+- The Live Product page shows a NOT CONNECTED banner and disables the
+  launch links instead of pointing them at a visitor's own localhost.
+- The Guided Demo disables core links the same way; it never simulates
+  a step.
+
+To link a publicly reachable core deliberately, set any of the plain-URL
+server-side variables `NEXUS_CORE_APP_URL`, `NEXUS_CORE_IDP_URL`,
+`NEXUS_CORE_DICBN_URL`, `NEXUS_CORE_DRAMAHITS_URL`,
+`NEXUS_CORE_PASARGAMES_URL` (no secrets; unset services keep their local
+defaults). Resolution lives in `src/lib/core-config.ts`.
 
 ## Boundaries
 

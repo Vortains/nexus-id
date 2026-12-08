@@ -3,15 +3,43 @@
 import Link from "next/link";
 import { useState } from "react";
 import { demoSteps } from "@/data/demo";
-import { START_COMMAND } from "@/data/services";
+import {
+  APP_BASE,
+  DICBN_BASE,
+  DRAMAHITS_BASE,
+  IDP_BASE,
+  PASARGAMES_BASE,
+  START_COMMAND,
+  type ServiceId,
+} from "@/data/services";
 import { useServiceStatus } from "@/components/useServiceStatus";
 import { StatusDot } from "@/components/ui";
+
+/** Static base prefixes used in demo-step data, mapped to their service. */
+const STATIC_BASES: [string, ServiceId][] = [
+  [APP_BASE, "app"],
+  [IDP_BASE, "idp"],
+  [DICBN_BASE, "dicbn"],
+  [DRAMAHITS_BASE, "dramahits"],
+  [PASARGAMES_BASE, "pasargames"],
+];
 
 export function GuidedDemo() {
   const [index, setIndex] = useState(0);
   const [completed, setCompleted] = useState<Set<number>>(new Set());
   const step = demoSteps[index];
   const status = useServiceStatus(0); // single fetch per mount; no polling in the wizard
+  const notConnected = status.mode === "not-connected";
+
+  /** Rewrite a step link's static localhost base to the resolved base. */
+  const resolveHref = (href: string): string => {
+    for (const [prefix, id] of STATIC_BASES) {
+      if (href.startsWith(prefix)) {
+        return `${status.bases[id]}${href.slice(prefix.length)}`;
+      }
+    }
+    return href;
+  };
   const total = demoSteps.length;
   const progress = Math.round(((index + (completed.has(step.id) ? 1 : 0)) / total) * 100);
 
@@ -86,13 +114,16 @@ export function GuidedDemo() {
               <div className="text-sm leading-relaxed">
                 <p className="flex items-center gap-2 text-amber">
                   <StatusDot status="down" />
-                  {status.anyUp
-                    ? "Part of the topology is down — this step needs all five services."
-                    : "The topology is not running — this step needs the real application."}
+                  {notConnected
+                    ? "NOT CONNECTED — this showcase is on a public deployment; the core is not exposed publicly."
+                    : status.anyUp
+                      ? "Part of the topology is down — this step needs all five services."
+                      : "The topology is not running — this step needs the real application."}
                 </p>
                 <p className="mt-1 text-slate-400">
-                  Start it from the core repository root, then return here. This
-                  walkthrough never simulates the step for you.
+                  {notConnected
+                    ? "Run the core on the competition machine to perform this step for real. This walkthrough never simulates the step for you."
+                    : "Start it from the core repository root, then return here. This walkthrough never simulates the step for you."}
                 </p>
                 <pre className="mt-2 overflow-x-auto rounded bg-ink-950 px-3 py-2 font-mono text-[13px] text-slate-200">
                   cd ~/workspace/nexus-id && {START_COMMAND}
@@ -128,10 +159,19 @@ export function GuidedDemo() {
               >
                 {l.label}
               </Link>
+            ) : notConnected ? (
+              <span
+                key={l.href + l.label}
+                aria-disabled="true"
+                title="Not connected on this public deployment — the core runs on the local competition topology."
+                className="cursor-not-allowed rounded-md bg-ink-700 px-3.5 py-2 text-sm font-medium text-slate-500 opacity-70"
+              >
+                {l.label} — not connected
+              </span>
             ) : (
               <a
                 key={l.href + l.label}
-                href={l.href}
+                href={resolveHref(l.href)}
                 target="_blank"
                 rel="noreferrer"
                 className="rounded-md bg-accent-dim px-3.5 py-2 text-sm font-medium text-white hover:bg-accent hover:text-ink-950"
@@ -141,6 +181,13 @@ export function GuidedDemo() {
             ),
           )}
         </div>
+        {notConnected && step.needsTopology ? (
+          <p className="mt-3 text-[13px] leading-relaxed text-slate-500">
+            This step needs the real application. On this public deployment the
+            core is not connected, so its links are disabled rather than pointed
+            at your own machine — the walkthrough never simulates the step.
+          </p>
+        ) : null}
 
         <div className="mt-6 flex items-center justify-between border-t border-line pt-4">
           <button

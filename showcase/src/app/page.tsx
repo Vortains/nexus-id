@@ -1,13 +1,6 @@
 import Link from "next/link";
 import { POSITIONING, headlineMetrics, simulatedComponents } from "@/data/evidence";
 import { SourceTag } from "@/components/ui";
-import { resolveCoreConfig } from "@/lib/core-config";
-
-// The hero's application link depends on the deployment's core mode, so
-// it is resolved per request on the server (see live/page.tsx): on a
-// public deployment the button renders disabled instead of pointing at
-// a visitor's own localhost.
-export const dynamic = "force-dynamic";
 
 const differentiators = [
   {
@@ -55,8 +48,6 @@ const services = [
 ];
 
 export default function OverviewPage() {
-  const core = resolveCoreConfig();
-  const notConnected = core.mode === "not-connected";
   return (
     <div>
       {/* Hero */}
@@ -91,24 +82,12 @@ export default function OverviewPage() {
           >
             Open the live product
           </Link>
-          {notConnected ? (
-            <span
-              aria-disabled="true"
-              title="Not connected on this public deployment — the core runs on the local competition topology."
-              className="cursor-not-allowed rounded-md border border-line px-4 py-2 text-sm text-slate-500 opacity-60"
-            >
-              NEXUS-ID application — not connected
-            </span>
-          ) : (
-            <a
-              href={core.bases.app}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-md border border-line px-4 py-2 text-sm text-slate-200 transition-colors hover:bg-ink-800"
-            >
-              NEXUS-ID application ↗
-            </a>
-          )}
+          <Link
+            href="/explore"
+            className="rounded-md border border-line px-4 py-2 text-sm text-slate-200 transition-colors hover:bg-ink-800"
+          >
+            Explore the application
+          </Link>
         </div>
       </section>
 

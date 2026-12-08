@@ -8,6 +8,7 @@ const links = [
   { href: "/", label: "Overview" },
   { href: "/architecture", label: "Architecture" },
   { href: "/live", label: "Live Product" },
+  { href: "/explore", label: "Explore the Application" },
   { href: "/security", label: "Security & Trust" },
   { href: "/evidence", label: "Evidence" },
   { href: "/limitations", label: "Limitations" },

@@ -10,6 +10,7 @@ import {
   IDP_BASE,
   PASARGAMES_BASE,
   START_COMMAND,
+  type CoreMode,
   type ServiceId,
 } from "@/data/services";
 import { useServiceStatus } from "@/components/useServiceStatus";
@@ -24,11 +25,20 @@ const STATIC_BASES: [string, ServiceId][] = [
   [PASARGAMES_BASE, "pasargames"],
 ];
 
-export function GuidedDemo() {
+export function GuidedDemo({
+  initialMode,
+  initialBases,
+}: {
+  initialMode?: CoreMode;
+  initialBases?: Record<ServiceId, string>;
+} = {}) {
   const [index, setIndex] = useState(0);
   const [completed, setCompleted] = useState<Set<number>>(new Set());
   const step = demoSteps[index];
-  const status = useServiceStatus(0); // single fetch per mount; no polling in the wizard
+  const status = useServiceStatus(
+    0,
+    initialMode && initialBases ? { mode: initialMode, bases: initialBases } : undefined,
+  ); // single fetch per mount; no polling in the wizard
   const notConnected = status.mode === "not-connected";
 
   /** Rewrite a step link's static localhost base to the resolved base. */

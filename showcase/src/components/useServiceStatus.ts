@@ -32,7 +32,10 @@ const defaultBases = Object.fromEntries(
  * services server-side) and exposes per-service status with explicit
  * loading and error states.
  */
-export function useServiceStatus(pollMs = 15000): StatusState {
+export function useServiceStatus(
+  pollMs = 15000,
+  initial?: { mode: CoreMode; bases: Record<ServiceId, string> },
+): StatusState {
   const [data, setData] = useState<StatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -75,8 +78,8 @@ export function useServiceStatus(pollMs = 15000): StatusState {
     byId,
     anyUp: statuses.some((s) => s === "up"),
     allUp: statuses.length === 5 && statuses.every((s) => s === "up"),
-    mode: data?.mode ?? "local",
-    bases: data?.bases ?? defaultBases,
+    mode: data?.mode ?? initial?.mode ?? "local",
+    bases: data?.bases ?? initial?.bases ?? defaultBases,
     refresh: () => {
       setLoading(true);
       void load();

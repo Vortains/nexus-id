@@ -5,12 +5,23 @@ import {
   probedServices,
   START_COMMAND,
   START_INSTRUCTION,
+  type CoreMode,
+  type ServiceId,
 } from "@/data/services";
 import { useServiceStatus } from "@/components/useServiceStatus";
 import { StatusPill } from "@/components/ui";
 
-export function LiveProduct() {
-  const status = useServiceStatus();
+export function LiveProduct({
+  initialMode,
+  initialBases,
+}: {
+  initialMode?: CoreMode;
+  initialBases?: Record<ServiceId, string>;
+} = {}) {
+  const status = useServiceStatus(
+    15000,
+    initialMode && initialBases ? { mode: initialMode, bases: initialBases } : undefined,
+  );
   const notConnected = status.mode === "not-connected";
 
   return (
@@ -67,7 +78,7 @@ export function LiveProduct() {
           </ul>
         )}
 
-        {!status.loading && status.checkedAt && !status.allUp ? (
+        {notConnected || (!status.loading && status.checkedAt && !status.allUp) ? (
           <div className="mt-4 rounded-md border border-amber/40 bg-ink-850 p-4" role="note">
             {notConnected ? (
               <>

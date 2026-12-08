@@ -25,11 +25,14 @@ export async function GET() {
       httpStatus: null,
       latencyMs: null,
     }));
-    const body: StatusResponse = {
+    // Public payloads carry no internal addresses: the local base URLs
+    // are a property of the competition topology, not of this deployment.
+    // Instead the payload points at the interactive public demo.
+    const body: StatusResponse & { demo: { available: boolean; path: string } } = {
       checkedAt: new Date().toISOString(),
       services,
       mode: config.mode,
-      bases: config.bases,
+      demo: { available: true, path: "/explore" },
     };
     return NextResponse.json(body, {
       headers: { "Cache-Control": "no-store" },

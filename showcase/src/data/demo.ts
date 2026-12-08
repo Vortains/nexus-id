@@ -73,7 +73,7 @@ export const demoSteps: DemoStep[] = [
       "Open diCBN the same way. Same identity, same tier, same entitlements.",
       "Compare the three clients: each renders what NEXUS-ID returned; none of them stores an editable membership state.",
     ],
-    observe: "SSO works because the session cookie is host-scoped and cookies are not port-bound, so the provider on :4100 reads the session created via the first client.",
+    observe: "SSO works because the session cookie is host-scoped and cookies are not port-bound, so the provider reads the session created via the first client.",
     links: [
       { label: "PasarGames.id client", href: `${PASARGAMES_BASE}/` },
       { label: "diCBN client", href: `${DICBN_BASE}/` },

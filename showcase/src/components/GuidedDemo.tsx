@@ -59,7 +59,26 @@ export function GuidedDemo({
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+    <>
+      {notConnected ? (
+        <div className="mb-6 rounded-lg border border-amber/50 bg-ink-900 p-4" role="note" data-testid="guided-public-note">
+          <p className="text-sm font-semibold text-amber">
+            You are on the public deployment — the guided steps below target the real application on the
+            competition machine.
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-slate-400">
+            The same flows are explorable right now in the interactive public demo, with synthetic
+            demonstration data and every simulated step labeled.
+          </p>
+          <Link
+            href="/explore"
+            className="mt-3 inline-block rounded-md bg-accent-dim px-4 py-2 text-sm font-medium text-white hover:bg-accent hover:text-ink-950"
+          >
+            Open the interactive demo
+          </Link>
+        </div>
+      ) : null}
+      <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
       {/* Step rail */}
       <ol className="space-y-1.5" aria-label="Demo steps">
         {demoSteps.map((s, i) => {
@@ -125,7 +144,7 @@ export function GuidedDemo({
                 <p className="flex items-center gap-2 text-amber">
                   <StatusDot status="down" />
                   {notConnected
-                    ? "NOT CONNECTED — this showcase is on a public deployment; the core is not exposed publicly."
+                    ? "This step needs the real application — on this public deployment, use the interactive demo above instead."
                     : status.anyUp
                       ? "Part of the topology is down — this step needs all five services."
                       : "The topology is not running — this step needs the real application."}
@@ -173,10 +192,10 @@ export function GuidedDemo({
               <span
                 key={l.href + l.label}
                 aria-disabled="true"
-                title="Not connected on this public deployment — the core runs on the local competition topology."
+                title="Not part of the public demo — this step runs on the real application on the competition machine."
                 className="cursor-not-allowed rounded-md bg-ink-700 px-3.5 py-2 text-sm font-medium text-slate-500 opacity-70"
               >
-                {l.label} — not connected
+                {l.label} — use the interactive demo
               </span>
             ) : (
               <a
@@ -194,7 +213,7 @@ export function GuidedDemo({
         {notConnected && step.needsTopology ? (
           <p className="mt-3 text-[13px] leading-relaxed text-slate-500">
             This step needs the real application. On this public deployment the
-            core is not connected, so its links are disabled rather than pointed
+            core is not included in the public demo, so its links are disabled rather than pointed
             at your own machine — the walkthrough never simulates the step.
           </p>
         ) : null}
@@ -226,6 +245,7 @@ export function GuidedDemo({
           )}
         </div>
       </article>
-    </div>
+      </div>
+    </>
   );
 }

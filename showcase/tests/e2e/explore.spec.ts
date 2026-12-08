@@ -1,12 +1,58 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Explore the Application — public interactive demo", () => {
-  test("demo loads with the honesty banner and all six modules", async ({ page }) => {
+  test("demo loads with the honesty banner and all ten modules", async ({ page }) => {
     await page.goto("/explore");
     await expect(page.getByTestId("demo-banner")).toContainText("PUBLIC DEMO");
-    for (const id of ["admin", "portal", "oidc", "dicbn", "dramahits", "pasargames"]) {
+    for (const id of ["admin", "portal", "consent", "ecosystem", "audit", "simulator", "oidc", "dicbn", "dramahits", "pasargames"]) {
       await expect(page.getByTestId(`module-tab-${id}`)).toBeVisible();
     }
+  });
+
+  test("consent hub fan-out delivers, and DLQ replay works under vendor failure", async ({ page }) => {
+    await page.goto("/explore");
+    await page.getByTestId("module-tab-simulator").click();
+    await page.getByTestId("sim-mode-UNAVAILABLE").click();
+    await page.getByTestId("module-tab-consent").click();
+    await expect(page.getByTestId("sync-empty")).toBeVisible();
+    await page.getByTestId("hub-toggle-MARKETING_COMMUNICATION").click();
+    const events = page.getByTestId("sync-events");
+    await expect(events).toContainText("DLQ");
+    await page.getByTestId("dlq-replay").click();
+    await expect(events).not.toContainText("DLQ");
+  });
+
+  test("scenario D: changing the CBN relationship re-derives the tier across modules", async ({ page }) => {
+    await page.goto("/explore");
+    // Default account Sari starts ACTIVE (Tier 2). Suspend it.
+    await page.getByTestId("module-tab-portal").click();
+    await page.getByRole("button", { name: "Membership & Benefits" }).click();
+    await page.getByTestId("cbn-set-SUSPENDED").click();
+    await expect(page.getByTestId("cbn-control")).toContainText("derived tier: 1");
+    await page.getByTestId("module-tab-ecosystem").click();
+    await expect(page.getByTestId("eco-dramahits")).toContainText("Tier 1");
+    await expect(page.getByTestId("eco-dramahits")).not.toContainText("Premium bundle");
+  });
+
+  test("integration simulator: CBN verification applies only on simulated success", async ({ page }) => {
+    await page.goto("/explore");
+    // Switch to Bima (Tier 1, no CBN relationship).
+    await page.getByLabel("Sample account:").selectOption("demo-bima");
+    await page.getByTestId("module-tab-simulator").click();
+    await page.getByTestId("sim-mode-TIMEOUT").click();
+    await page.getByTestId("sim-run-cbn").click();
+    await expect(page.getByTestId("sim-result")).toContainText("Timed out");
+    await page.getByTestId("module-tab-portal").click();
+    await page.getByRole("button", { name: "Membership & Benefits" }).click();
+    await expect(page.getByTestId("cbn-control")).toContainText("derived tier: 1");
+    // Now under NORMAL the same call succeeds and the tier rises.
+    await page.getByTestId("module-tab-simulator").click();
+    await page.getByTestId("sim-mode-NORMAL").click();
+    await page.getByTestId("sim-run-cbn").click();
+    await expect(page.getByTestId("sim-result")).toContainText("Succeeded");
+    await page.getByTestId("module-tab-portal").click();
+    await page.getByRole("button", { name: "Membership & Benefits" }).click();
+    await expect(page.getByTestId("cbn-control")).toContainText("derived tier: 2");
   });
 
   test("scenario 3+4: revoking marketing consent flips the access decision to DENY", async ({ page }) => {
@@ -45,13 +91,13 @@ test.describe("Explore the Application — public interactive demo", () => {
 
   test("scenario 6: a consent change appends a record to the demo audit log", async ({ page }) => {
     await page.goto("/explore");
-    await page.getByTestId("module-tab-admin").click();
+    await page.getByTestId("module-tab-audit").click();
     const rows = page.getByTestId("audit-table").locator("tbody tr");
     const before = await rows.count();
     await page.getByTestId("module-tab-portal").click();
     await page.getByRole("button", { name: "Privacy & Consent" }).click();
     await page.getByTestId("consent-toggle-PROFILE_LINKING").click();
-    await page.getByTestId("module-tab-admin").click();
+    await page.getByTestId("module-tab-audit").click();
     await expect(rows).toHaveCount(before + 1);
   });
 

@@ -17,7 +17,7 @@ type Tab = "profile" | "membership" | "privacy" | "security";
 
 /** Module 2 — My NEXUS-ID consumer portal (demo representation). */
 export function ConsumerPortal() {
-  const { user, consents, toggleConsent, sso, signOut } = useDemo();
+  const { user, consents, toggleConsent, sso, signOut, setCbnRelationship } = useDemo();
   const [tab, setTab] = useState<Tab>("profile");
   const [decisionPurpose, setDecisionPurpose] = useState<ConsentPurpose>("MARKETING_COMMUNICATION");
   const tier = deriveTier(user);
@@ -95,6 +95,38 @@ export function ConsumerPortal() {
               Compare Sari (Tier 2), Bima (Tier 1), Rani (suspended → Tier 1), and the Guest (Tier 0) using
               the account switcher above.
             </p>
+            <div className="mt-5 rounded-md border border-line bg-ink-850 p-4" data-testid="cbn-control">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+                Demonstration control — CBN customer relationship
+              </p>
+              <p className="mt-1 text-[13px] leading-relaxed text-slate-400">
+                In the real system this relationship is verified server-side against CBN (a simulated vendor
+                integration). Here you can change the demo state to watch the derived tier — and every
+                entitlement above and in the client modules — recompute. You are changing the relationship,
+                never the tier directly: tiers cannot be assigned.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {(["NONE", "ACTIVE", "SUSPENDED"] as const).map((rel) => (
+                  <button
+                    key={rel}
+                    type="button"
+                    onClick={() => setCbnRelationship(user.id, rel)}
+                    aria-pressed={user.cbn === rel}
+                    data-testid={`cbn-set-${rel}`}
+                    className={`rounded-md px-3.5 py-1.5 text-sm font-medium ${
+                      user.cbn === rel
+                        ? "bg-accent-dim text-white"
+                        : "border border-line text-slate-200 hover:bg-ink-800"
+                    }`}
+                  >
+                    {rel}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 font-mono text-[11px] text-slate-500">
+                current relationship: {user.cbn} → derived tier: {tier}
+              </p>
+            </div>
           </div>
         ) : null}
 

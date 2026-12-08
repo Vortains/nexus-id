@@ -151,7 +151,7 @@ export default function OverviewPage() {
         </div>
         <p className="mt-4 text-sm text-slate-500">
           Each service also runs as an independent OIDC client application
-          (ports 4101–4103) in the live topology — open them from the{" "}
+          in the live topology — open them from the{" "}
           <Link href="/live" className="text-accent underline underline-offset-2">
             Live Product
           </Link>{" "}

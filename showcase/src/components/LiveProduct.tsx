@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   launchCards,
   probedServices,
@@ -10,6 +11,49 @@ import {
 } from "@/data/services";
 import { useServiceStatus } from "@/components/useServiceStatus";
 import { StatusPill } from "@/components/ui";
+import { DEMO_MODULES } from "@/components/demo/modules";
+
+/**
+ * Public deployments (mode "not-connected") do not show the local
+ * topology at all: no internal addresses, no dead launch buttons.
+ * Instead the interactive PUBLIC DEMO modules are offered — they are
+ * the public form of the same application — and the real core is
+ * stated plainly as not included in the public demo.
+ */
+function PublicDemoInvite() {
+  return (
+    <div data-testid="public-demo-invite">
+      <section className="rounded-lg border border-amber/50 bg-ink-900 p-5" aria-label="Public demo">
+        <p className="text-sm font-semibold text-amber">PUBLIC DEMO AVAILABLE</p>
+        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-400">
+          The full NEXUS-ID application is explorable right here as an interactive public demo with
+          synthetic demonstration data — admin console, consumer portal, consent hub, OIDC provider, and the
+          three federated clients. The real core services run on the competition machine and are{" "}
+          <strong className="text-slate-200">not included in the public demo</strong>; nothing about them is
+          claimed to be running here.
+        </p>
+      </section>
+      <section className="mt-4 grid gap-4 md:grid-cols-2" aria-label="Public demo modules">
+        {DEMO_MODULES.map((m) => (
+          <Link
+            key={m.id}
+            href={`/explore#${m.id}`}
+            className="group rounded-lg border border-line bg-ink-900 p-5 transition-colors hover:border-accent/60"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-base font-semibold text-slate-100">{m.label}</h3>
+              <span className="inline-flex rounded-full border border-mint/40 px-2.5 py-1 font-mono text-[11px] text-mint">
+                DEMO AVAILABLE
+              </span>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-slate-400">{m.blurb}</p>
+            <p className="mt-3 text-sm font-medium text-accent">Open the demo module →</p>
+          </Link>
+        ))}
+      </section>
+    </div>
+  );
+}
 
 export function LiveProduct({
   initialMode,
@@ -23,6 +67,10 @@ export function LiveProduct({
     initialMode && initialBases ? { mode: initialMode, bases: initialBases } : undefined,
   );
   const notConnected = status.mode === "not-connected";
+
+  if (notConnected) {
+    return <PublicDemoInvite />;
+  }
 
   return (
     <div>
@@ -78,43 +126,22 @@ export function LiveProduct({
           </ul>
         )}
 
-        {notConnected || (!status.loading && status.checkedAt && !status.allUp) ? (
+        {!status.loading && status.checkedAt && !status.allUp ? (
           <div className="mt-4 rounded-md border border-amber/40 bg-ink-850 p-4" role="note">
-            {notConnected ? (
-              <>
-                <p className="text-sm font-medium text-amber">
-                  NOT CONNECTED — this showcase is running on a public deployment.
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-slate-400">
-                  The NEXUS-ID core runs on the local competition topology and is
-                  not exposed publicly, so no core service can be reached from
-                  here and none is claimed to be running. The launch links below
-                  are disabled on this deployment — they are never pointed at a
-                  visitor&apos;s own machine. To explore the real application, run
-                  this showcase next to the core on the competition machine.
-                </p>
-                <pre className="mt-3 overflow-x-auto rounded bg-ink-950 px-3 py-2 font-mono text-[13px] text-slate-200">
-                  cd ~/workspace/nexus-id && {START_COMMAND}
-                </pre>
-              </>
-            ) : (
-              <>
-                <p className="text-sm font-medium text-amber">
-                  {status.anyUp
-                    ? "Part of the topology is not running."
-                    : "The NEXUS-ID topology is not running right now."}
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-slate-400">{START_INSTRUCTION}</p>
-                <pre className="mt-3 overflow-x-auto rounded bg-ink-950 px-3 py-2 font-mono text-[13px] text-slate-200">
-                  cd ~/workspace/nexus-id && {START_COMMAND}
-                </pre>
-                <p className="mt-2 text-[13px] text-slate-500">
-                  Nothing on this page is a substitute for the real application: when
-                  a service is down, its links simply will not answer. Start the
-                  topology and use Re-check.
-                </p>
-              </>
-            )}
+            <p className="text-sm font-medium text-amber">
+              {status.anyUp
+                ? "Part of the topology is not running."
+                : "The NEXUS-ID topology is not running right now."}
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-400">{START_INSTRUCTION}</p>
+            <pre className="mt-3 overflow-x-auto rounded bg-ink-950 px-3 py-2 font-mono text-[13px] text-slate-200">
+              cd ~/workspace/nexus-id && {START_COMMAND}
+            </pre>
+            <p className="mt-2 text-[13px] text-slate-500">
+              Nothing on this page is a substitute for the real application: when
+              a service is down, its links simply will not answer. Start the
+              topology and use Re-check.
+            </p>
           </div>
         ) : null}
       </section>
@@ -142,28 +169,17 @@ export function LiveProduct({
                 </p>
               ) : null}
               <div className="mt-4 flex flex-wrap gap-2">
-                {card.links.map((l) =>
-                  notConnected ? (
-                    <span
-                      key={l.path + l.label}
-                      aria-disabled="true"
-                      title="Not connected on this public deployment — the core runs on the local competition topology."
-                      className="cursor-not-allowed rounded-md border border-line px-3 py-1.5 text-[13px] text-slate-500 opacity-60"
-                    >
-                      {l.label} — not connected
-                    </span>
-                  ) : (
-                    <a
-                      key={l.path + l.label}
-                      href={`${base}${l.path}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded-md border border-line px-3 py-1.5 text-[13px] text-slate-100 transition-colors hover:border-accent/60 hover:bg-ink-800"
-                    >
-                      {l.label} ↗
-                    </a>
-                  ),
-                )}
+                {card.links.map((l) => (
+                  <a
+                    key={l.path + l.label}
+                    href={`${base}${l.path}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-md border border-line px-3 py-1.5 text-[13px] text-slate-100 transition-colors hover:border-accent/60 hover:bg-ink-800"
+                  >
+                    {l.label} ↗
+                  </a>
+                ))}
               </div>
             </article>
           );

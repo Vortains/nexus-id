@@ -52,7 +52,7 @@ export function OidcProviderDemo() {
         <DemoBadge>Scenario 7 · Synthetic values</DemoBadge>
       </div>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-400">
-        The real provider runs on the local competition topology (issuer on port 4100, RS256/JWKS, refresh
+        The real provider runs on the competition machine (RS256/JWKS, refresh
         rotation with replay detection). This module reproduces its flow step by step with synthetic codes
         and tokens — no real token is issued here.
       </p>

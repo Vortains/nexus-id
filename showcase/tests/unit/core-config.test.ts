@@ -56,7 +56,11 @@ describe("GET /api/status in not-connected mode", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.mode).toBe("not-connected");
-    expect(body.bases.app).toBe("http://localhost:3100");
+    // Public payloads must not carry internal addresses; they point at
+    // the interactive public demo instead.
+    expect(body.bases).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain("localhost");
+    expect(body.demo).toEqual({ available: true, path: "/explore" });
     expect(body.services).toHaveLength(5);
     for (const s of body.services) {
       expect(s.status).toBe("down");

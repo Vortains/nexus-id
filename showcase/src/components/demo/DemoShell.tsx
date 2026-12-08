@@ -1,27 +1,34 @@
 "use client";
 
-import { useState } from "react";
-import { TIER_LABELS, deriveTier, type DemoServiceId } from "@/data/demo-app";
+import { useEffect, useState } from "react";
+import { TIER_LABELS, deriveTier } from "@/data/demo-app";
+import { DEMO_MODULES, isModuleId, type ModuleId } from "./modules";
 import { DemoProvider, useDemo } from "./DemoProvider";
 import { AdminConsole, DemoBadge } from "./AdminConsole";
 import { ConsumerPortal } from "./ConsumerPortal";
+import { ConsentHub } from "./ConsentHub";
+import { EcosystemView } from "./EcosystemView";
+import { AuditOps } from "./AuditOps";
+import { IntegrationSimulator } from "./IntegrationSimulator";
 import { OidcProviderDemo } from "./OidcProviderDemo";
 import { ClientDemo } from "./ClientDemo";
-
-type ModuleId = "admin" | "portal" | "oidc" | DemoServiceId;
-
-const MODULES: { id: ModuleId; label: string }[] = [
-  { id: "admin", label: "Admin Console" },
-  { id: "portal", label: "My NEXUS-ID" },
-  { id: "oidc", label: "OIDC Provider" },
-  { id: "dicbn", label: "diCBN Client" },
-  { id: "dramahits", label: "DramaHits Client" },
-  { id: "pasargames", label: "PasarGames Client" },
-];
 
 function ShellInner() {
   const [module, setModule] = useState<ModuleId>("portal");
   const { users, user, setUserId, sso } = useDemo();
+
+  // Deep links: /explore#consent opens the Consent Hub, etc. The hash is
+  // read after mount (the page itself is statically rendered) and kept in
+  // sync as the visitor switches modules.
+  useEffect(() => {
+    const fromHash = window.location.hash.replace("#", "");
+    if (isModuleId(fromHash)) setModule(fromHash);
+  }, []);
+
+  const selectModule = (id: ModuleId) => {
+    setModule(id);
+    window.history.replaceState(null, "", `#${id}`);
+  };
 
   return (
     <div>
@@ -35,9 +42,10 @@ function ShellInner() {
         </p>
         <p className="mt-1 text-sm leading-relaxed text-slate-400">
           These modules reproduce the real NEXUS-ID application&apos;s interfaces and rules (derived tiers,
-          central consent, fail-closed decisions, federated SSO, hash-chained audit). Nothing here connects
-          to the real application, its databases, or its keys; authentication is simulated and labeled, and
-          vendor integrations remain simulated. The production readiness status is unchanged:{" "}
+          central consent, fail-closed decisions, federated SSO, sync with retries and a dead-letter queue,
+          hash-chained audit). Nothing here connects to the real application, its databases, or its keys;
+          authentication is simulated and labeled, and vendor integrations remain simulated. The production
+          readiness status is unchanged:{" "}
           <strong className="text-slate-200">Competition Demo Ready — Not Production Ready</strong>.
         </p>
       </div>
@@ -67,13 +75,13 @@ function ShellInner() {
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Application modules">
-        {MODULES.map((m) => (
+        {DEMO_MODULES.map((m) => (
           <button
             key={m.id}
             type="button"
             role="tab"
             aria-selected={module === m.id}
-            onClick={() => setModule(m.id)}
+            onClick={() => selectModule(m.id)}
             data-testid={`module-tab-${m.id}`}
             className={`rounded-md px-3.5 py-2 text-sm font-medium ${
               module === m.id
@@ -89,6 +97,10 @@ function ShellInner() {
       <div className="mt-4">
         {module === "admin" ? <AdminConsole /> : null}
         {module === "portal" ? <ConsumerPortal /> : null}
+        {module === "consent" ? <ConsentHub /> : null}
+        {module === "ecosystem" ? <EcosystemView /> : null}
+        {module === "audit" ? <AuditOps /> : null}
+        {module === "simulator" ? <IntegrationSimulator /> : null}
         {module === "oidc" ? <OidcProviderDemo /> : null}
         {module === "dicbn" || module === "dramahits" || module === "pasargames" ? (
           <ClientDemo serviceId={module} />

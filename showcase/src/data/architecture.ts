@@ -38,7 +38,7 @@ export const archComponents: ArchComponent[] = [
     layer: "clients",
     kind: "simulated",
     responsibility:
-      "A simulated client application (port 4102) standing in for the DramaHits streaming service. It holds no membership state of its own: it starts the OIDC flow, receives the callback, and renders identity, tier, entitlements, and marketing status exactly as NEXUS-ID returns them.",
+      "A simulated client application standing in for the DramaHits streaming service. It holds no membership state of its own: it starts the OIDC flow, receives the callback, and renders identity, tier, entitlements, and marketing status exactly as NEXUS-ID returns them.",
     boundary:
       "Untrusted relying party. It can request scopes, but NEXUS-ID decides what enters a grant — the marketing scope is admitted only if central consent is GRANTED at grant time.",
     details: [
@@ -54,7 +54,7 @@ export const archComponents: ArchComponent[] = [
     layer: "clients",
     kind: "simulated",
     responsibility:
-      "A simulated client application (port 4103) for the PasarGames.id marketplace. Its role in the federation is to prove single sign-on: a user already authenticated via another client arrives signed in, with entitlements derived centrally.",
+      "A simulated client application for the PasarGames.id marketplace. Its role in the federation is to prove single sign-on: a user already authenticated via another client arrives signed in, with entitlements derived centrally.",
     boundary:
       "Untrusted relying party. It never stores or edits entitlement state; every entitlement it displays was computed by NEXUS-ID at read time.",
     details: [
@@ -69,7 +69,7 @@ export const archComponents: ArchComponent[] = [
     layer: "clients",
     kind: "simulated",
     responsibility:
-      "A simulated client application (port 4101) for diCBN, the internet-service side of the ecosystem. It is both an OIDC relying party and the surface where the CBN customer relationship (the Tier 2 source) is represented.",
+      "A simulated client application for diCBN, the internet-service side of the ecosystem. It is both an OIDC relying party and the surface where the CBN customer relationship (the Tier 2 source) is represented.",
     boundary:
       "Untrusted relying party for identity; the CBN subscription check itself happens server-side inside NEXUS-ID, never in the client.",
     details: [
@@ -80,11 +80,11 @@ export const archComponents: ArchComponent[] = [
   {
     id: "oidc-provider",
     name: "OIDC Provider",
-    short: "OIDC Provider :4100",
+    short: "OIDC Provider",
     layer: "federation",
     kind: "verified",
     responsibility:
-      "The real OpenID Connect provider (oidc-provider 9.16.1, issuer http://localhost:4100). It issues authorization codes, ID tokens (RS256), opaque access tokens, and rotating refresh tokens, and serves discovery, JWKS, userinfo, revocation (RFC 7009), and introspection (RFC 7662).",
+      "The real OpenID Connect provider (oidc-provider 9.16.1, running as its own process on the competition topology). It issues authorization codes, ID tokens (RS256), opaque access tokens, and rotating refresh tokens, and serves discovery, JWKS, userinfo, revocation (RFC 7009), and introspection (RFC 7662).",
     boundary:
       "The authentication boundary. Only Authorization Code Flow with PKCE S256 is enabled; the implicit flow is refused. Redirect URIs match exactly; state and nonce are validated; ID-token signatures verify against JWKS.",
     details: [
@@ -97,7 +97,7 @@ export const archComponents: ArchComponent[] = [
   {
     id: "nexus-core",
     name: "NEXUS-ID Core",
-    short: "NEXUS-ID Core :3100",
+    short: "NEXUS-ID Core",
     layer: "core",
     kind: "verified",
     responsibility:

@@ -231,6 +231,82 @@ export function syntheticHash(input: string): string {
   return (h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0")).repeat(4).slice(0, 64);
 }
 
+/* ------------------------------------------------------------------ */
+/* Integration Simulator + anti-desync demonstration model             */
+/* ------------------------------------------------------------------ */
+
+export type IntegrationMode = "NORMAL" | "TIMEOUT" | "UNAVAILABLE" | "INVALID_RESPONSE";
+
+export const INTEGRATION_MODES: { id: IntegrationMode; label: string; blurb: string }[] = [
+  { id: "NORMAL", label: "Normal", blurb: "Vendors respond correctly and on time." },
+  { id: "TIMEOUT", label: "Timeout", blurb: "Vendor calls exceed the deadline; bounded retries with backoff apply." },
+  { id: "UNAVAILABLE", label: "Unavailable", blurb: "Vendor endpoints are down; operations fail safely and are queued for replay." },
+  { id: "INVALID_RESPONSE", label: "Invalid response", blurb: "Vendors return malformed payloads; responses are rejected and treated as unverified (fail-closed)." },
+];
+
+export type SyncStatus = "DELIVERED" | "DELIVERED_AFTER_RETRY" | "FAILED" | "DLQ";
+
+export interface SyncOutcome {
+  status: SyncStatus;
+  attempts: number;
+}
+
+/**
+ * Deterministic per-service delivery outcome for a consent sync fan-out
+ * under a given simulated vendor condition — the anti-desync model:
+ * retries are bounded, failures are visible, and poison events land in
+ * the dead-letter queue instead of being silently dropped.
+ */
+export function syncOutcomesFor(mode: IntegrationMode): Record<DemoServiceId, SyncOutcome> {
+  switch (mode) {
+    case "NORMAL":
+      return {
+        dicbn: { status: "DELIVERED", attempts: 1 },
+        dramahits: { status: "DELIVERED", attempts: 1 },
+        pasargames: { status: "DELIVERED", attempts: 1 },
+      };
+    case "TIMEOUT":
+      return {
+        dicbn: { status: "DELIVERED_AFTER_RETRY", attempts: 3 },
+        dramahits: { status: "DELIVERED_AFTER_RETRY", attempts: 2 },
+        pasargames: { status: "FAILED", attempts: 3 },
+      };
+    case "UNAVAILABLE":
+      return {
+        dicbn: { status: "FAILED", attempts: 3 },
+        dramahits: { status: "FAILED", attempts: 3 },
+        pasargames: { status: "DLQ", attempts: 3 },
+      };
+    case "INVALID_RESPONSE":
+      return {
+        dicbn: { status: "DLQ", attempts: 1 },
+        dramahits: { status: "DELIVERED", attempts: 1 },
+        pasargames: { status: "DLQ", attempts: 1 },
+      };
+  }
+}
+
+export interface VendorOutcome {
+  ok: boolean;
+  title: string;
+  detail: string;
+}
+
+/** Deterministic outcome of a simulated vendor call under a mode. */
+export function vendorOutcome(mode: IntegrationMode, action: "OTP" | "CBN_VERIFY"): VendorOutcome {
+  const what = action === "OTP" ? "OTP delivery via the WhatsApp vendor (simulated)" : "CBN subscription verification (simulated)";
+  switch (mode) {
+    case "NORMAL":
+      return { ok: true, title: "Succeeded", detail: `${what} completed. The result is applied to the demo state.` };
+    case "TIMEOUT":
+      return { ok: false, title: "Timed out", detail: `${what} exceeded its deadline after bounded retries. Nothing was applied; the demo state is unchanged and no success is claimed.` };
+    case "UNAVAILABLE":
+      return { ok: false, title: "Vendor unavailable", detail: `${what} could not reach the vendor. The operation fails safely and would be queued for replay in the real system.` };
+    case "INVALID_RESPONSE":
+      return { ok: false, title: "Invalid response rejected", detail: `${what} returned a malformed payload. The response was rejected and treated as unverified — fail-closed, nothing applied.` };
+  }
+}
+
 export interface DemoAuditEvent {
   seq: number;
   time: string;

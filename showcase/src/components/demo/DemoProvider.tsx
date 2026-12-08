@@ -1,16 +1,21 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  demoServices,
   demoUsers,
   initialConsents,
   seedAuditEvents,
+  syncOutcomesFor,
   syntheticHash,
+  type CbnRelationship,
   type ConsentPurpose,
   type ConsentState,
   type DemoAuditEvent,
   type DemoServiceId,
   type DemoUser,
+  type IntegrationMode,
+  type SyncStatus,
 } from "@/data/demo-app";
 
 /**
@@ -18,6 +23,14 @@ import {
  * state on the visitor's device: nothing is sent to or stored in the real
  * NEXUS-ID core, and reloading the page resets the demo to its seed state.
  */
+
+export interface DemoSyncEvent {
+  id: number;
+  service: DemoServiceId;
+  summary: string;
+  status: SyncStatus;
+  attempts: number;
+}
 
 interface SsoState {
   active: boolean;
@@ -29,12 +42,19 @@ interface DemoContextValue {
   users: DemoUser[];
   user: DemoUser;
   setUserId: (id: string) => void;
+  setCbnRelationship: (userId: string, rel: CbnRelationship) => void;
   consents: ConsentState;
+  toggleConsentFor: (userId: string, purpose: ConsentPurpose) => void;
   toggleConsent: (purpose: ConsentPurpose) => void;
   sso: SsoState;
   signIn: (via: DemoServiceId) => void;
   signOut: () => void;
   audit: DemoAuditEvent[];
+  appendAudit: (actor: string, action: string, detail: string) => void;
+  integrationMode: IntegrationMode;
+  setIntegrationMode: (mode: IntegrationMode) => void;
+  syncEvents: DemoSyncEvent[];
+  replayDlq: () => void;
 }
 
 const DemoContext = createContext<DemoContextValue | null>(null);
@@ -46,10 +66,14 @@ function cloneConsents(): ConsentState {
 }
 
 export function DemoProvider({ children }: { children: ReactNode }) {
+  const [users, setUsers] = useState<DemoUser[]>(demoUsers);
   const [userId, setUserIdState] = useState("demo-sari");
   const [consents, setConsents] = useState<ConsentState>(cloneConsents);
   const [sso, setSso] = useState<SsoState>({ active: false, via: null, userId: null });
   const [audit, setAudit] = useState<DemoAuditEvent[]>(seedAuditEvents);
+  const [integrationMode, setIntegrationModeState] = useState<IntegrationMode>("NORMAL");
+  const [syncEvents, setSyncEvents] = useState<DemoSyncEvent[]>([]);
+  const syncSeq = useRef(0);
 
   const appendAudit = useCallback((actor: string, action: string, detail: string) => {
     setAudit((prev) => {
@@ -68,22 +92,75 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const setUserId = useCallback((id: string) => setUserIdState(id), []);
-
-  const toggleConsent = useCallback(
-    (purpose: ConsentPurpose) => {
-      setConsents((prev) => ({
-        ...prev,
-        [userId]: { ...prev[userId], [purpose]: !prev[userId][purpose] },
-      }));
-      appendAudit(
-        userId,
-        consents[userId][purpose] ? "CONSENT_REVOKED" : "CONSENT_GRANTED",
-        `${purpose} ${consents[userId][purpose] ? "revoked" : "granted"} in the demo registry — decisions update immediately (demo)`,
+  const fanOutSync = useCallback(
+    (summary: string, mode: IntegrationMode) => {
+      const outcomes = syncOutcomesFor(mode);
+      setSyncEvents(
+        demoServices.map((s) => {
+          syncSeq.current += 1;
+          return {
+            id: syncSeq.current,
+            service: s.id,
+            summary,
+            status: outcomes[s.id].status,
+            attempts: outcomes[s.id].attempts,
+          };
+        }),
       );
     },
-    [appendAudit, consents, userId],
+    [],
   );
+
+  const setUserId = useCallback((id: string) => setUserIdState(id), []);
+
+  const setCbnRelationship = useCallback(
+    (targetId: string, rel: CbnRelationship) => {
+      setUsers((prev) => prev.map((u) => (u.id === targetId ? { ...u, cbn: rel } : u)));
+      appendAudit(
+        "demo-control",
+        rel === "ACTIVE" ? "CBN_RELATIONSHIP_VERIFIED" : rel === "SUSPENDED" ? "CBN_RELATIONSHIP_SUSPENDED" : "CBN_RELATIONSHIP_REMOVED",
+        `CBN relationship for ${targetId} set to ${rel} (demo control) — the derived tier recomputes everywhere immediately`,
+      );
+    },
+    [appendAudit],
+  );
+
+  const toggleConsentFor = useCallback(
+    (targetId: string, purpose: ConsentPurpose) => {
+      const granted = consents[targetId][purpose];
+      setConsents((prev) => ({
+        ...prev,
+        [targetId]: { ...prev[targetId], [purpose]: !prev[targetId][purpose] },
+      }));
+      appendAudit(
+        targetId,
+        granted ? "CONSENT_REVOKED" : "CONSENT_GRANTED",
+        `${purpose} ${granted ? "revoked" : "granted"} in the demo registry — decisions and claims update immediately (demo)`,
+      );
+      fanOutSync(`${purpose} ${granted ? "revoked" : "granted"} for ${targetId}`, integrationMode);
+    },
+    [appendAudit, consents, fanOutSync, integrationMode],
+  );
+
+  const toggleConsent = useCallback(
+    (purpose: ConsentPurpose) => toggleConsentFor(userId, purpose),
+    [toggleConsentFor, userId],
+  );
+
+  const setIntegrationMode = useCallback(
+    (mode: IntegrationMode) => {
+      setIntegrationModeState(mode);
+      appendAudit("demo-control", "INTEGRATION_MODE_CHANGED", `Simulated vendor condition set to ${mode} (demo)`);
+    },
+    [appendAudit],
+  );
+
+  const replayDlq = useCallback(() => {
+    setSyncEvents((prev) =>
+      prev.map((e) => (e.status === "DLQ" ? { ...e, status: "DELIVERED_AFTER_RETRY" as SyncStatus, attempts: e.attempts + 1 } : e)),
+    );
+    appendAudit(userId, "DLQ_REPLAYED", "Dead-lettered demo sync events were replayed by an authorized operator action (demo)");
+  }, [appendAudit, userId]);
 
   const signIn = useCallback(
     (via: DemoServiceId) => {
@@ -99,9 +176,26 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   }, [appendAudit, userId]);
 
   const value = useMemo<DemoContextValue>(() => {
-    const user = demoUsers.find((u) => u.id === userId) ?? demoUsers[1];
-    return { users: demoUsers, user, setUserId, consents, toggleConsent, sso, signIn, signOut, audit };
-  }, [userId, setUserId, consents, toggleConsent, sso, signIn, signOut, audit]);
+    const user = users.find((u) => u.id === userId) ?? users[1];
+    return {
+      users,
+      user,
+      setUserId,
+      setCbnRelationship,
+      consents,
+      toggleConsentFor,
+      toggleConsent,
+      sso,
+      signIn,
+      signOut,
+      audit,
+      appendAudit,
+      integrationMode,
+      setIntegrationMode,
+      syncEvents,
+      replayDlq,
+    };
+  }, [users, userId, setUserId, setCbnRelationship, consents, toggleConsentFor, toggleConsent, sso, signIn, signOut, audit, appendAudit, integrationMode, setIntegrationMode, syncEvents, replayDlq]);
 
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
 }

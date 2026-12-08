@@ -86,43 +86,10 @@ export function AdminConsole() {
         </p>
       </section>
 
-      <section aria-label="Demo audit log" className="rounded-lg border border-line bg-ink-900 p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-base font-semibold text-slate-100">Audit log — demonstration records</h3>
-          <DemoBadge>Scenario 6</DemoBadge>
-        </div>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm" data-testid="audit-table">
-            <thead>
-              <tr className="border-b border-line font-mono text-[11px] uppercase tracking-wider text-slate-500">
-                <th className="py-2 pr-3">Seq</th>
-                <th className="py-2 pr-3">Time</th>
-                <th className="py-2 pr-3">Actor</th>
-                <th className="py-2 pr-3">Action</th>
-                <th className="py-2 pr-3">Detail</th>
-                <th className="py-2">Synthetic hash</th>
-              </tr>
-            </thead>
-            <tbody>
-              {audit.map((e) => (
-                <tr key={e.seq} className="border-b border-line/50 text-slate-300">
-                  <td className="py-2 pr-3 font-mono text-xs">{e.seq}</td>
-                  <td className="py-2 pr-3 font-mono text-xs">{e.time}</td>
-                  <td className="py-2 pr-3">{e.actor}</td>
-                  <td className="py-2 pr-3 font-mono text-xs text-accent">{e.action}</td>
-                  <td className="py-2 pr-3 text-[13px]">{e.detail}</td>
-                  <td className="py-2 font-mono text-[11px] text-slate-500">{e.hash.slice(0, 16)}…</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-3 text-[13px] leading-relaxed text-slate-500">
-          Actions you take in this demo (consent changes, demo sign-ins) append new records here, the same
-          way the real system hash-chains its audit log. Hashes on this page are synthetic display values,
-          not the real chain.
-        </p>
-      </section>
+      <p className="text-[13px] leading-relaxed text-slate-500">
+        The full demonstration audit log lives in the Audit &amp; Operations module — every action taken in
+        this demo appends a record there.
+      </p>
     </div>
   );
 }

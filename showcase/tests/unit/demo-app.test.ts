@@ -6,6 +6,8 @@ import {
   deriveTier,
   entitlementFor,
   initialConsents,
+  syncOutcomesFor,
+  vendorOutcome,
 } from "@/data/demo-app";
 
 const byId = (id: string) => {
@@ -72,5 +74,31 @@ describe("PUBLIC DEMO derivations", () => {
   it("entitlements differ by tier for the same service", () => {
     expect(entitlementFor(2, "dramahits")).not.toBe(entitlementFor(1, "dramahits"));
     expect(entitlementFor(0, "pasargames")).toContain("checkout disabled");
+  });
+
+  it("anti-desync outcomes are deterministic per simulated vendor condition", () => {
+    const normal = syncOutcomesFor("NORMAL");
+    expect(Object.values(normal).every((o) => o.status === "DELIVERED" && o.attempts === 1)).toBe(true);
+
+    const timeout = syncOutcomesFor("TIMEOUT");
+    expect(timeout.dicbn.status).toBe("DELIVERED_AFTER_RETRY");
+    expect(timeout.pasargames.status).toBe("FAILED");
+
+    const unavailable = syncOutcomesFor("UNAVAILABLE");
+    expect(Object.values(unavailable).some((o) => o.status === "DLQ")).toBe(true);
+    expect(Object.values(unavailable).every((o) => o.status !== "DELIVERED")).toBe(true);
+
+    const invalid = syncOutcomesFor("INVALID_RESPONSE");
+    expect(invalid.dicbn.status).toBe("DLQ");
+    expect(invalid.dramahits.status).toBe("DELIVERED");
+  });
+
+  it("vendor outcomes never claim success under failure conditions", () => {
+    expect(vendorOutcome("NORMAL", "OTP").ok).toBe(true);
+    expect(vendorOutcome("NORMAL", "CBN_VERIFY").ok).toBe(true);
+    for (const mode of ["TIMEOUT", "UNAVAILABLE", "INVALID_RESPONSE"] as const) {
+      expect(vendorOutcome(mode, "OTP").ok).toBe(false);
+      expect(vendorOutcome(mode, "CBN_VERIFY").ok).toBe(false);
+    }
   });
 });

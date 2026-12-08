@@ -28,7 +28,7 @@ export const securityControls: SecurityControl[] = [
     category: "Authentication",
     purpose: "Session tokens must not be readable by page scripts, so an XSS flaw cannot become a session theft.",
     howItWorks:
-      "The raw token travels only in an HttpOnly, host-only cookie (no Domain attribute, so it cannot leak to another host; localhost scoping is also what enables cross-port SSO). The Secure flag follows the canonical environment profile. Bearer tokens are accepted for API clients.",
+      "The raw token travels only in an HttpOnly, host-only cookie (no Domain attribute, so it cannot leak to another host; host-only scoping is also what enables cross-port SSO on the competition machine). The Secure flag follows the canonical environment profile. Bearer tokens are accepted for API clients.",
     evidence: "Verified in the V4 continuation audit — session cookie confirmed host-only; F-05 session-expiry suite green.",
   },
   {
